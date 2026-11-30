@@ -29,11 +29,13 @@ type (
 	}
 
 	LocalFileJobProcessor struct {
-		s3Store    *awssys.S3Store
-		s3JobStore *awsjobs.S3JobStore
-		dbStore    *dbjobs.PostgresRunStore
-		handlers   map[jobs.JobType]JobFunc
-		tmpDir     string
+		s3Store         *awssys.S3Store
+		s3JobStore      *awsjobs.S3JobStore
+		cloudFrontStore *awssys.CloudFrontStore
+		dbStore         *dbjobs.PostgresRunStore
+		EmailQueue      jobs.MailQueue
+		handlers        map[jobs.JobType]JobFunc
+		tmpDir          string
 	}
 )
 
@@ -41,15 +43,19 @@ type (
 func NewLocalFileJobProcessor(s3Store *awssys.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
 	dbStore *dbjobs.PostgresRunStore,
+	cloudFrontStore *awssys.CloudFrontStore,
+	emailQueue jobs.MailQueue,
 	tmpDir string,
 	handlers map[jobs.JobType]JobFunc,
 ) *LocalFileJobProcessor {
 	return &LocalFileJobProcessor{
-		s3Store:    s3Store,
-		s3JobStore: s3JobStore,
-		dbStore:    dbStore,
-		tmpDir:     tmpDir,
-		handlers:   handlers,
+		s3Store:         s3Store,
+		s3JobStore:      s3JobStore,
+		cloudFrontStore: cloudFrontStore,
+		dbStore:         dbStore,
+		EmailQueue:      emailQueue,
+		tmpDir:          tmpDir,
+		handlers:        handlers,
 	}
 }
 
@@ -71,10 +77,20 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 		return nil
 	}
 
+	// Change job status to running
+	job = job.Running()
+
+	// Send email to notify the user that the job has been started
+	mailItem := jobs.NewJobMailItem(job)
+
+	if err := p.EmailQueue.SendMail(ctx, mailItem); err != nil {
+		return fmt.Errorf("send email for job %s: %w", job.ID, err)
+	}
+
 	// Create a local directory for the job files based on the job id, user and job type
 	localDir, err := MakeLocalDir(p.tmpDir, job)
 	if err != nil {
-		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to create local directory")
+		log.Debug().Str("jobId", job.ID).Err(err).Msg("Failed to create local directory")
 		return err
 	}
 
@@ -85,7 +101,10 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	jobInputFiles := job.InputFiles()
 	localPaths := make([]string, len(jobInputFiles))
 
+	log.Debug().Msgf("herer")
+
 	for i, jobFile := range jobInputFiles {
+		log.Debug().Msgf("file %v %v", jobFile.ID, jobFile.ObjectKey)
 		localPath := filepath.Join(localDir, filepath.Base(jobFile.ObjectKey))
 
 		_, err = p.s3JobStore.DownloadJobFileLocal(ctx, jobFile, localPath)
@@ -138,7 +157,7 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	// make zip file name from the word output and the date and time
 	zipFilename := fmt.Sprintf("%s_results_%s.zip", job.Type, time.Now().Format("20060102-150405"))
 
-	zipKey := awsjobs.MakeS3JobFileOutputKey(job, zipFilename)
+	zipKey := awsjobs.MakeS3OutputKey(job, zipFilename)
 
 	// Upload the output files as a zip archive to S3
 	fileSizeBytes, err := p.s3Store.ZipAndUpload(ctx, zipKey, outputPaths)
@@ -162,8 +181,16 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 
 	// clone the job and change its details
 	newJob := job.ChangeStatus(jobs.JobStatusCompleted)
-
 	newJob.Files = []*jobs.JobFile{outputFile}
+
+	// generate presigned URL for the output file
+	presignedURL, err := p.cloudFrontStore.OneHourPresignedURL(zipKey)
+	if err != nil {
+		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to generate presigned URL for output file")
+		return err
+	}
+
+	log.Debug().Str("jobId", job.ID).Str("presignedURL", presignedURL).Msg("Generated presigned URL for output file")
 
 	log.Debug().Msgf("new job %v", *newJob)
 
@@ -178,9 +205,15 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	}
 
 	// Send email to notify the user that the job has been dispatched
-	mailItem := jobs.NewJobMailItem(job)
+	mailItem = jobs.NewJobMailItem(newJob)
 
-	if err := p.dbStore.PostgresStore.EmailQueue.SendMail(ctx, mailItem); err != nil {
+	mailItem.Link = jobs.DownloadLink{
+		URL:       presignedURL.URL,
+		File:      zipFilename,
+		ExpiresAt: presignedURL.ExpiresAt,
+	}
+
+	if err := p.EmailQueue.SendMail(ctx, mailItem); err != nil {
 		return fmt.Errorf("send email for job %s: %w", job.ID, err)
 	}
 

@@ -52,11 +52,19 @@ type AppConfig struct {
 			WaitTimeSecs    int `yaml:"waitTimeSecs"`
 			MaxReceiveCount int `yaml:"maxReceiveCount"`
 		} `yaml:"sqs"`
+		CloudFront struct {
+			Jobs struct {
+				PrivateRSAKey crypto.Signer `yaml:"-"`
+				KeyPairID     string        `yaml:"-"`
+			}
+		} `yaml:"-"`
 	} `yaml:"aws"`
 	Files struct {
 		TmpDir string `yaml:"tmp"`
 	} `yaml:"files"`
-
+	Outbox struct {
+		Duration int `yaml:"duration"`
+	} `yaml:"outbox"`
 	Cors struct {
 		AllowOrigins     []string `yaml:"allowOrigins"`
 		AllowMethods     []string `yaml:"allowMethods"`
@@ -101,16 +109,21 @@ func LoadConfig() *AppConfig {
 	cfg.AWS.SQS.QueueURLs.Jobs.Run = envOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
 	cfg.AWS.SQS.QueueURLs.Email = envOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
 
+	cfg.AWS.CloudFront.Jobs.KeyPairID = os.Getenv("JOBS_AUTH_CLOUDFRONT_KEY_PAIR_ID")
+
 	//
 	// Load EC keys
 	//
 
-	publicKey, err := auth.LoadPublicPEM("jwt.es256.public.pem")
+	cfg.Auth.Keys.JwtES256PublicKey, err = auth.LoadPublicPEM("jwt.es256.public.pem")
 	if err != nil {
 		log.Fatal().Msgf("%s", err)
 	}
 
-	cfg.Auth.Keys.JwtES256PublicKey = publicKey
+	cfg.AWS.CloudFront.Jobs.PrivateRSAKey, err = auth.LoadPrivatePEM("cloudfront.rsa.private.pem")
+	if err != nil {
+		log.Fatal().Msgf("%s", err)
+	}
 
 	return &cfg
 }

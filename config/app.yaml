@@ -37,5 +37,7 @@ aws:
     threads: 5
     waitTimeSecs: 10
     maxReceiveCount: 5
+outbox:
+  duration: 10
 files:
   tmp: ./data/tmp/jobs/users/

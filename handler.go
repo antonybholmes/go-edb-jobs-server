@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/antonybholmes/go-edb-jobs-server/config"
 	"github.com/antonybholmes/go-edb-jobs-server/local"
@@ -29,13 +30,14 @@ type (
 	}
 
 	RunJobConsumer struct {
-		config         *config.AppConfig
-		client         *sqs.Client
-		s3Store        *awssys.S3Store
-		s3JobStore     *awsjobs.S3JobStore
-		submitJobQueue *awsjobs.SQSJobQueue
-		emailQueue     jobs.MailQueue
-		dbStore        *dbjobs.PostgresRunStore
+		config          *config.AppConfig
+		client          *sqs.Client
+		s3Store         *awssys.S3Store
+		s3JobStore      *awsjobs.S3JobStore
+		cloudFrontStore *awssys.CloudFrontStore
+		submitJobQueue  *awsjobs.SQSJobQueue
+		emailQueue      jobs.MailQueue
+		dbStore         *dbjobs.PostgresRunStore
 
 		handlers map[jobs.JobType]local.JobFunc
 	}
@@ -83,7 +85,26 @@ func (c *SubmitJobConsumer) ConsumeJobs(ctx context.Context) error {
 
 		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status, jobs.JobStatusSubmitted)
 
-		return c.dbStore.InsertJob(ctx, job)
+		// add bucket and other necessary metadata to the job
+		job.Bucket = c.config.AWS.S3.Buckets.Jobs
+
+		// we must add keys to each job file
+		for _, file := range job.Files {
+			file.ObjectKey = awsjobs.MakeS3JobFileInputKey(job, file)
+		}
+
+		if err := c.dbStore.InsertJob(ctx, job); err != nil {
+			return err
+		}
+
+		// Send a submitted email
+		mailItem := jobs.NewJobMailItem(job)
+
+		if err := c.emailQueue.SendMail(ctx, mailItem); err != nil {
+			return fmt.Errorf("send email for job %s: %w", job.ID, err)
+		}
+
+		return nil
 
 	})
 
@@ -94,18 +115,20 @@ func NewRunJobConsumer(cfg *config.AppConfig,
 	sqsClient *sqs.Client,
 	s3Store *awssys.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
+	cloudFrontStore *awssys.CloudFrontStore,
 	dbStore *dbjobs.PostgresRunStore,
 	emailQueue jobs.MailQueue,
 	handlers map[jobs.JobType]local.JobFunc,
 ) *RunJobConsumer {
 	return &RunJobConsumer{
-		config:     cfg,
-		client:     sqsClient,
-		s3Store:    s3Store,
-		s3JobStore: s3JobStore,
-		dbStore:    dbStore,
-		emailQueue: emailQueue,
-		handlers:   handlers,
+		config:          cfg,
+		client:          sqsClient,
+		s3Store:         s3Store,
+		s3JobStore:      s3JobStore,
+		dbStore:         dbStore,
+		cloudFrontStore: cloudFrontStore,
+		emailQueue:      emailQueue,
+		handlers:        handlers,
 	}
 }
 
@@ -127,6 +150,8 @@ func (c *RunJobConsumer) ConsumeJobs(ctx context.Context) error {
 	processor := local.NewLocalFileJobProcessor(c.s3Store,
 		c.s3JobStore,
 		c.dbStore,
+		c.cloudFrontStore,
+		c.emailQueue,
 		c.config.Files.TmpDir,
 		c.handlers)
 

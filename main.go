@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
+	"time"
 
 	"github.com/antonybholmes/go-edb-jobs-server/config"
 	"github.com/antonybholmes/go-edb-jobs-server/local"
@@ -202,9 +203,15 @@ func main() {
 	submitJobQueue := awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Submit)
 	runJobQueue := awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Run)
 
-	dbStore := dbjobs.NewPostgresStore(pool, emailQueue, runJobQueue)
+	dbStore := dbjobs.NewPostgresStore(pool)
 
 	runDbStore := dbjobs.NewPostgresRunStore(dbStore, runJobQueue)
+
+	cloudfrontStore := awssys.NewCloudFrontStore(
+		appconfig.Jobs.Domain,
+		appconfig.Jobs.Auth.CloudFront.KeyPairID,
+		appconfig.Jobs.Auth.CloudFront.PrivateRSAKey,
+	)
 
 	// Define all the consumers we need for each queue
 
@@ -236,7 +243,7 @@ func main() {
 
 	// outbox relay for processing completed jobs
 	wg.Go(func() {
-		relay := NewRelay(runDbStore)
+		relay := NewRelay(runDbStore, time.Duration(appconfig.Outbox.Duration)*time.Second)
 		relay.Start(ctx)
 	})
 
@@ -246,6 +253,7 @@ func main() {
 			sqsClient,
 			s3Store,
 			s3JobStore,
+			cloudFrontStore,
 			runDbStore,
 			emailQueue,
 			handlers)

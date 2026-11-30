@@ -2,29 +2,40 @@ package main
 
 import (
 	"context"
-	"log"
+
 	"time"
 
 	dbjobs "github.com/antonybholmes/go-jobs/db"
+	"github.com/antonybholmes/go-sys/log"
 )
 
 type Relay struct {
-	db *dbjobs.PostgresRunStore
+	db       *dbjobs.PostgresRunStore
+	duration time.Duration
 }
 
-func NewRelay(db *dbjobs.PostgresRunStore) *Relay {
-	return &Relay{db: db}
+func NewRelay(db *dbjobs.PostgresRunStore, duration time.Duration) *Relay {
+	return &Relay{db: db, duration: duration}
 }
 
 // Start runs the background relay loop until ctx is canceled.
 func (r *Relay) Start(ctx context.Context) {
-	ticker := time.NewTicker(5 * time.Second)
+	// if r.duration <= 0 {
+	// 	r.duration = 10 * time.Second
+	// }
+
+	log.Debug().Msgf("Starting outbox relay (every %s)...", r.duration)
+
+	ticker := time.NewTicker(r.duration)
 	defer ticker.Stop()
+
+	// Flush immediately rather than waiting for the first tick.
+	r.Flush(ctx)
 
 	for {
 		select {
 		case <-ctx.Done():
-			log.Println("Stopping outbox relay...")
+			log.Debug().Msgf("Stopping outbox relay...")
 			return
 		case <-ticker.C:
 			r.Flush(ctx)
@@ -34,5 +45,9 @@ func (r *Relay) Start(ctx context.Context) {
 
 // Flush fetches up to 20 pending outbox rows and sends them one by one.
 func (r *Relay) Flush(ctx context.Context) {
-	r.db.RunJobs(ctx)
+	log.Debug().Msgf("Flushing outbox...")
+	err := r.db.FlushJobs(ctx)
+	if err != nil {
+		log.Debug().Msgf("Error flushing outbox: %v", err)
+	}
 }
