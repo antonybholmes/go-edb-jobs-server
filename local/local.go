@@ -52,6 +52,16 @@ func NewLocalFileJobProcessor(s3Store *awssys.S3Store,
 }
 
 func (p *LocalFileJobProcessor) ProcessFile(ctx context.Context, job *jobs.Job) error {
+	// If we encounter an error while processing the file, send an error job to the queue.
+	err := p.processFile(ctx, job)
+	if err != nil {
+		p.sendErrorJobToQueue(ctx, job, err)
+	}
+
+	return err
+}
+
+func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) error {
 	log.Info().Str("jobId", job.ID).Msg("Received job")
 
 	if len(job.Files) == 0 {
@@ -149,8 +159,8 @@ func (p *LocalFileJobProcessor) ProcessFile(ctx context.Context, job *jobs.Job) 
 	//
 
 	// clone the job and change its details
-	newJob := job.Copy()
-	newJob.Status = jobs.JobStatusCompleted
+	newJob := job.ChangeStatus(jobs.JobStatusCompleted)
+
 	newJob.Files = []*jobs.JobFile{outputFile}
 
 	log.Debug().Msgf("new job %v", *newJob)
@@ -165,6 +175,19 @@ func (p *LocalFileJobProcessor) ProcessFile(ctx context.Context, job *jobs.Job) 
 	// automatically so this isn't necessary to do manually here.
 	//os.Remove(localPath)
 	//os.Remove(outputPath)
+
+	return nil
+}
+
+func (p *LocalFileJobProcessor) sendErrorJobToQueue(ctx context.Context, job *jobs.Job, err error) error {
+	newJob := job.ChangeStatus(jobs.JobStatusError)
+	newJob.Message = err.Error()
+
+	if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
+		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send error job to queue")
+		return err
+	}
+	log.Error().Str("jobId", job.ID).Err(err).Msg("Sending error job to queue")
 
 	return nil
 }
