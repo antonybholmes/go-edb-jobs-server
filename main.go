@@ -13,6 +13,7 @@ import (
 	"github.com/antonybholmes/go-edb-jobs-server/local/test"
 	"github.com/antonybholmes/go-jobs"
 
+	dbjobs "github.com/antonybholmes/go-jobs/db"
 	jobforms "github.com/antonybholmes/go-jobs/forms"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth/token"
@@ -31,6 +32,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/bytedance/gopkg/util/logger"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -164,7 +166,16 @@ func main() {
 
 	sqsClient := sqs.NewFromConfig(awsCfg)
 
-	pool, err := pgxpool.New(ctx, appconfig.App.DatabaseURL)
+	pgxConfig, err := pgxpool.ParseConfig(appconfig.App.DatabaseURL)
+	if err != nil {
+		log.Fatal().Msgf("configure PostgreSQL: %v", err)
+	}
+
+	// enable caching for prepared statements
+	pgxConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheStatement
+	pgxConfig.ConnConfig.StatementCacheCapacity = 128
+
+	pool, err := pgxpool.NewWithConfig(ctx, pgxConfig)
 	if err != nil {
 		log.Fatal().Msgf("configure PostgreSQL: %v", err)
 	}
@@ -188,7 +199,12 @@ func main() {
 	s3JobStore := awsjobs.NewS3JobStore(s3Store)
 
 	// For notifying the job processing queue of new submissions.
-	jobQueue := awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs)
+	submitJobQueue := awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Submit)
+	runJobQueue := awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Run)
+
+	dbStore := dbjobs.NewPostgresStore(pool, emailQueue, runJobQueue)
+
+	runDbStore := dbjobs.NewPostgresRunStore(dbStore, runJobQueue)
 
 	// Define all the consumers we need for each queue
 
@@ -207,18 +223,36 @@ func main() {
 
 	// Monitor  job status queue
 	wg.Go(func() {
-		completedJobConsumer := NewJobConsumer(appconfig,
-			pool,
+		completedJobConsumer := NewSubmitJobConsumer(appconfig,
 			sqsClient,
 			s3Store,
 			s3JobStore,
-			jobQueue,
+			dbStore,
+			runJobQueue,
 			emailQueue,
 			handlers)
 		completedJobConsumer.ConsumeJobs(ctx)
 	})
 
-	runGin(s3JobStore, jobQueue, appconfig)
+	// outbox relay for processing completed jobs
+	wg.Go(func() {
+		relay := NewRelay(runDbStore)
+		relay.Start(ctx)
+	})
+
+	// Monitor run job queue to run jobs
+	wg.Go(func() {
+		runJobConsumer := NewRunJobConsumer(appconfig,
+			sqsClient,
+			s3Store,
+			s3JobStore,
+			runDbStore,
+			emailQueue,
+			handlers)
+		runJobConsumer.ConsumeJobs(ctx)
+	})
+
+	runGin(s3JobStore, submitJobQueue, appconfig)
 
 	wg.Wait()
 }

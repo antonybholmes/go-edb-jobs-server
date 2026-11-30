@@ -43,7 +43,10 @@ type AppConfig struct {
 		SQS struct {
 			QueueURLs struct {
 				Email string `yaml:"-"`
-				Jobs  string `yaml:"-"`
+				Jobs  struct {
+					Submit string `yaml:"-"`
+					Run    string `yaml:"-"`
+				} `yaml:"-"`
 			} `yaml:"-"`
 			Threads         int `yaml:"threads"`
 			WaitTimeSecs    int `yaml:"waitTimeSecs"`
@@ -94,8 +97,9 @@ func LoadConfig() *AppConfig {
 
 	cfg.App.DatabaseURL = envOr("DATABASE_URL", cfg.App.DatabaseURL)
 	cfg.AWS.S3.Buckets.Jobs = envOr("AWS_S3_JOBS_BUCKET", cfg.AWS.S3.Buckets.Jobs)
-	cfg.AWS.SQS.QueueURLs.Jobs = envOr("AWS_SQS_JOBS_QUEUE_URL", cfg.AWS.SQS.QueueURLs.Jobs)
-	cfg.AWS.SQS.QueueURLs.Email = envOr("AWS_SQS_EMAIL_QUEUE_URL", cfg.AWS.SQS.QueueURLs.Email)
+	cfg.AWS.SQS.QueueURLs.Jobs.Submit = envOr("AWS_SQS_JOBS_SUBMIT_URL", cfg.AWS.SQS.QueueURLs.Jobs.Submit)
+	cfg.AWS.SQS.QueueURLs.Jobs.Run = envOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
+	cfg.AWS.SQS.QueueURLs.Email = envOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
 
 	//
 	// Load EC keys

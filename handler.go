@@ -8,7 +8,6 @@ import (
 
 	dbjobs "github.com/antonybholmes/go-jobs/db"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antonybholmes/go-jobs"
 	awsjobs "github.com/antonybholmes/go-jobs/aws"
@@ -17,43 +16,57 @@ import (
 )
 
 type (
-	JobConsumer struct {
-		config     *config.AppConfig
-		client     *sqs.Client
-		s3Store    *awssys.S3Store
-		s3JobStore *awsjobs.S3JobStore
-		jobQueue   *awsjobs.SQSJobQueue
-		emailQueue jobs.MailQueue
-		pool       *pgxpool.Pool
-		handlers   map[jobs.JobType]local.JobFunc
+	SubmitJobConsumer struct {
+		config      *config.AppConfig
+		client      *sqs.Client
+		s3Store     *awssys.S3Store
+		s3JobStore  *awsjobs.S3JobStore
+		runJobQueue *awsjobs.SQSJobQueue
+		emailQueue  jobs.MailQueue
+		dbStore     *dbjobs.PostgresStore
+
+		handlers map[jobs.JobType]local.JobFunc
+	}
+
+	RunJobConsumer struct {
+		config         *config.AppConfig
+		client         *sqs.Client
+		s3Store        *awssys.S3Store
+		s3JobStore     *awsjobs.S3JobStore
+		submitJobQueue *awsjobs.SQSJobQueue
+		emailQueue     jobs.MailQueue
+		dbStore        *dbjobs.PostgresRunStore
+
+		handlers map[jobs.JobType]local.JobFunc
 	}
 )
 
-func NewJobConsumer(cfg *config.AppConfig,
-	pool *pgxpool.Pool,
+func NewSubmitJobConsumer(cfg *config.AppConfig,
 	sqsClient *sqs.Client,
 	s3Store *awssys.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
-	jobQueue *awsjobs.SQSJobQueue,
+	dbStore *dbjobs.PostgresStore,
+	runJobQueue *awsjobs.SQSJobQueue,
 	emailQueue jobs.MailQueue,
 	handlers map[jobs.JobType]local.JobFunc,
-) *JobConsumer {
-	return &JobConsumer{
-		config:     cfg,
-		pool:       pool,
-		client:     sqsClient,
-		jobQueue:   jobQueue,
-		s3Store:    s3Store,
-		s3JobStore: s3JobStore,
-		emailQueue: emailQueue,
-		handlers:   handlers,
+) *SubmitJobConsumer {
+	return &SubmitJobConsumer{
+		config: cfg,
+
+		client:      sqsClient,
+		runJobQueue: runJobQueue,
+		s3Store:     s3Store,
+		s3JobStore:  s3JobStore,
+		emailQueue:  emailQueue,
+		dbStore:     dbStore,
+		handlers:    handlers,
 	}
 }
 
-func (c *JobConsumer) ConsumeJobs(ctx context.Context) error {
+func (c *SubmitJobConsumer) ConsumeJobs(ctx context.Context) error {
 
 	sqsConsumer, err := awssys.NewSQSConsumer(c.client,
-		c.config.AWS.SQS.QueueURLs.Jobs,
+		c.config.AWS.SQS.QueueURLs.Jobs.Submit,
 		c.config.AWS.SQS.Threads,
 		c.config.AWS.SQS.WaitTimeSecs,
 		c.config.AWS.SQS.MaxReceiveCount,
@@ -65,32 +78,65 @@ func (c *JobConsumer) ConsumeJobs(ctx context.Context) error {
 
 	consumer := awsjobs.NewSQSJobConsumer(sqsConsumer)
 
-	dbStore := dbjobs.NewPostgresStore(c.pool, c.emailQueue)
+	consumer.Consume(ctx, func(ctx context.Context, job *jobs.Job) error {
+		// Process the job here
+
+		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status, jobs.JobStatusSubmitted)
+
+		return c.dbStore.InsertJob(ctx, job)
+
+	})
+
+	return nil
+}
+
+func NewRunJobConsumer(cfg *config.AppConfig,
+	sqsClient *sqs.Client,
+	s3Store *awssys.S3Store,
+	s3JobStore *awsjobs.S3JobStore,
+	dbStore *dbjobs.PostgresRunStore,
+	emailQueue jobs.MailQueue,
+	handlers map[jobs.JobType]local.JobFunc,
+) *RunJobConsumer {
+	return &RunJobConsumer{
+		config:     cfg,
+		client:     sqsClient,
+		s3Store:    s3Store,
+		s3JobStore: s3JobStore,
+		dbStore:    dbStore,
+		emailQueue: emailQueue,
+		handlers:   handlers,
+	}
+}
+
+func (c *RunJobConsumer) ConsumeJobs(ctx context.Context) error {
+
+	sqsConsumer, err := awssys.NewSQSConsumer(c.client,
+		c.config.AWS.SQS.QueueURLs.Jobs.Run,
+		c.config.AWS.SQS.Threads,
+		c.config.AWS.SQS.WaitTimeSecs,
+		c.config.AWS.SQS.MaxReceiveCount,
+	)
+
+	if err != nil {
+		log.Fatal().Err(err).Msg("Failed to create SQS consumer")
+	}
+
+	consumer := awsjobs.NewSQSJobConsumer(sqsConsumer)
 
 	processor := local.NewLocalFileJobProcessor(c.s3Store,
 		c.s3JobStore,
-		c.jobQueue,
+		c.dbStore,
 		c.config.Files.TmpDir,
 		c.handlers)
 
 	consumer.Consume(ctx, func(ctx context.Context, job *jobs.Job) error {
 		// Process the job here
 
-		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status, jobs.JobStatusSubmitted)
+		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status)
 
-		err := dbStore.InsertJob(ctx, job)
+		return processor.ProcessFile(ctx, job)
 
-		if err != nil {
-			log.Error().Err(err).Msg("Failed to update job status in database")
-			return err
-		}
-
-		// attempt to run job if just submitted
-		if job.Status == jobs.JobStatusSubmitted {
-			return processor.ProcessFile(ctx, job)
-		}
-
-		return nil
 	})
 
 	return nil

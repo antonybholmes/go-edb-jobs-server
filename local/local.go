@@ -13,6 +13,7 @@ import (
 
 	awsjobs "github.com/antonybholmes/go-jobs/aws"
 
+	dbjobs "github.com/antonybholmes/go-jobs/db"
 	awssys "github.com/antonybholmes/go-sys/aws"
 )
 
@@ -28,9 +29,9 @@ type (
 	}
 
 	LocalFileJobProcessor struct {
-		jobQueue   jobs.JobQueue
 		s3Store    *awssys.S3Store
 		s3JobStore *awsjobs.S3JobStore
+		dbStore    *dbjobs.PostgresRunStore
 		handlers   map[jobs.JobType]JobFunc
 		tmpDir     string
 	}
@@ -39,13 +40,14 @@ type (
 // Orchestrates getting files from s3, processing them locally, and uploading results back to s3
 func NewLocalFileJobProcessor(s3Store *awssys.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
-	jobQueue jobs.JobQueue,
+	dbStore *dbjobs.PostgresRunStore,
 	tmpDir string,
-	handlers map[jobs.JobType]JobFunc) *LocalFileJobProcessor {
+	handlers map[jobs.JobType]JobFunc,
+) *LocalFileJobProcessor {
 	return &LocalFileJobProcessor{
 		s3Store:    s3Store,
 		s3JobStore: s3JobStore,
-		jobQueue:   jobQueue,
+		dbStore:    dbStore,
 		tmpDir:     tmpDir,
 		handlers:   handlers,
 	}
@@ -55,7 +57,7 @@ func (p *LocalFileJobProcessor) ProcessFile(ctx context.Context, job *jobs.Job) 
 	// If we encounter an error while processing the file, send an error job to the queue.
 	err := p.processFile(ctx, job)
 	if err != nil {
-		p.sendErrorJobToQueue(ctx, job, err)
+		p.sendJobError(ctx, job, err)
 	}
 
 	return err
@@ -165,9 +167,21 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 
 	log.Debug().Msgf("new job %v", *newJob)
 
-	if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
+	// if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
+	// 	log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
+	// 	return err
+	// }
+
+	if err := p.dbStore.JobCompleted(ctx, job.ID); err != nil {
 		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
 		return err
+	}
+
+	// Send email to notify the user that the job has been dispatched
+	mailItem := jobs.NewJobMailItem(job)
+
+	if err := p.dbStore.PostgresStore.EmailQueue.SendMail(ctx, mailItem); err != nil {
+		return fmt.Errorf("send email for job %s: %w", job.ID, err)
 	}
 
 	// Clean up local files if needed
@@ -179,14 +193,20 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	return nil
 }
 
-func (p *LocalFileJobProcessor) sendErrorJobToQueue(ctx context.Context, job *jobs.Job, err error) error {
+func (p *LocalFileJobProcessor) sendJobError(ctx context.Context, job *jobs.Job, err error) error {
 	newJob := job.ChangeStatus(jobs.JobStatusError)
 	newJob.Message = err.Error()
 
-	if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
-		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send error job to queue")
+	// if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
+	// 	log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send error job to queue")
+	// 	return err
+	// }
+
+	if err := p.dbStore.JobError(ctx, job.ID); err != nil {
+		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
 		return err
 	}
+
 	log.Error().Str("jobId", job.ID).Err(err).Msg("Sending error job to queue")
 
 	return nil
