@@ -83,7 +83,7 @@ func (c *SubmitJobConsumer) ConsumeJobs(ctx context.Context) error {
 	consumer.Consume(ctx, func(ctx context.Context, job *jobs.Job) error {
 		// Process the job here
 
-		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status, jobs.JobStatusSubmitted)
+		log.Debug().Msgf("Processing submit job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status, jobs.JobStatusSubmitted)
 
 		// add bucket and other necessary metadata to the job
 		job.Bucket = c.config.AWS.S3.Buckets.Jobs
@@ -158,10 +158,9 @@ func (c *RunJobConsumer) ConsumeJobs(ctx context.Context) error {
 	consumer.Consume(ctx, func(ctx context.Context, job *jobs.Job) error {
 		// Process the job here
 
-		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v  ", job.ID, job.Status)
+		log.Debug().Msgf("Processing job: job ID: %v, status: %v, type: %v", job.ID, job.Status, job.Type)
 
 		return processor.ProcessFile(ctx, job)
-
 	})
 
 	return nil

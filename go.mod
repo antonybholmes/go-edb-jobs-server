@@ -15,7 +15,6 @@ require (
 	github.com/antonybholmes/go-mail v0.0.0-20261125164451-a8df5315d712
 	github.com/antonybholmes/go-sys v0.0.0-20261125190505-97db34456435
 	github.com/antonybholmes/go-web v0.0.0-20261125201634-c2044c639158
-	github.com/aws/aws-sdk-go-v2 v1.48.2
 	github.com/aws/aws-sdk-go-v2/config v1.33.23
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.116.2
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.2
@@ -26,6 +25,7 @@ require (
 )
 
 require (
+	github.com/aws/aws-sdk-go-v2 v1.48.2 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.29 // indirect
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.5 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.14 // indirect

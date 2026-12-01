@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/antonybholmes/go-jobs"
 	"github.com/antonybholmes/go-sys/log"
@@ -19,6 +20,9 @@ func ProcessFile(ctx context.Context,
 	workDir string,
 	inputPaths []string) ([]string, error) {
 	// process the downloaded local file
+
+	// simulate time wait 1 minute
+	time.Sleep(time.Minute)
 
 	localPath := inputPaths[0]
 

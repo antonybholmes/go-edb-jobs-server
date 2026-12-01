@@ -70,18 +70,14 @@ func (p *LocalFileJobProcessor) ProcessFile(ctx context.Context, job *jobs.Job) 
 }
 
 func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) error {
-	log.Info().Str("jobId", job.ID).Msg("Received job")
 
 	if len(job.Files) == 0 {
-		log.Error().Str("jobId", job.ID).Msg("No files in job")
+		log.Debug().Msgf("No files in job %s", job.ID)
 		return nil
 	}
 
-	// Change job status to running
-	job = job.Running()
-
 	// Send email to notify the user that the job has been started
-	mailItem := jobs.NewJobMailItem(job)
+	mailItem := jobs.NewJobMailItem(job.Running())
 
 	if err := p.EmailQueue.SendMail(ctx, mailItem); err != nil {
 		return fmt.Errorf("send email for job %s: %w", job.ID, err)
@@ -100,8 +96,6 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 
 	jobInputFiles := job.InputFiles()
 	localPaths := make([]string, len(jobInputFiles))
-
-	log.Debug().Msgf("herer")
 
 	for i, jobFile := range jobInputFiles {
 		log.Debug().Msgf("file %v %v", jobFile.ID, jobFile.ObjectKey)
@@ -208,7 +202,7 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	mailItem.Link = jobs.DownloadLink{
 		URL:       presignedURL.URL,
 		Filename:  zipFilename,
-		ExpiresAt: presignedURL.ExpiresAt.Format("Jan 2, 2006 3:04:05 PM"),
+		ExpiresAt: presignedURL.ExpiresAt, //.Format("Jan 2, 2006 3:04:05 PM"),
 	}
 
 	if err := p.EmailQueue.SendMail(ctx, mailItem); err != nil {
