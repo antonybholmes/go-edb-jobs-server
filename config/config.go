@@ -108,7 +108,7 @@ func LoadConfig() *AppConfig {
 	cfg.App.Version = sys.Must(sys.LoadVersionInfo("version.json"))
 
 	cfg.App.DatabaseURL = env.EnvOr("DATABASE_URL", cfg.App.DatabaseURL)
-	cfg.AWS.S3.Buckets.Jobs = env.EnvOr("AWS_S3_JOBS_BUCKET", cfg.AWS.S3.Buckets.Jobs)
+	cfg.AWS.S3.Buckets.Jobs = env.EnvOrMust("AWS_S3_JOBS_BUCKET", cfg.AWS.S3.Buckets.Jobs)
 	cfg.AWS.SQS.QueueURLs.Jobs.Submit = env.EnvOr("AWS_SQS_JOBS_SUBMIT_URL", cfg.AWS.SQS.QueueURLs.Jobs.Submit)
 	cfg.AWS.SQS.QueueURLs.Jobs.Run = env.EnvOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
 	cfg.AWS.SQS.QueueURLs.Email = env.EnvOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)

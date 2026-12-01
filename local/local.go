@@ -161,7 +161,7 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 		return err
 	}
 
-	outputFile := jobs.NewJobFile(jobs.JobFileTypeOutput,
+	outputFile := jobs.NewJobFile(jobs.FileRoleOutput,
 		zipKey,
 		zipFilename,
 		fileSizeBytes,
