@@ -191,7 +191,7 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	// 	return err
 	// }
 
-	if err := p.dbStore.JobCompleted(ctx, job.ID); err != nil {
+	if err := p.dbStore.UpdateJobStatus(ctx, newJob); err != nil {
 		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
 		return err
 	}
@@ -219,15 +219,15 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 }
 
 func (p *LocalFileJobProcessor) sendJobError(ctx context.Context, job *jobs.Job, err error) error {
-	newJob := job.ChangeStatus(jobs.JobStatusError)
-	newJob.Message = err.Error()
+	errorJob := job.ChangeStatus(jobs.JobStatusError)
+	errorJob.Message = err.Error()
 
 	// if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
 	// 	log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send error job to queue")
 	// 	return err
 	// }
 
-	if err := p.dbStore.JobError(ctx, job.ID); err != nil {
+	if err := p.dbStore.UpdateJobStatus(ctx, errorJob); err != nil {
 		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
 		return err
 	}

@@ -113,7 +113,7 @@ func LoadConfig() *AppConfig {
 	cfg.AWS.SQS.QueueURLs.Jobs.Run = env.EnvOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
 	cfg.AWS.SQS.QueueURLs.Email = env.EnvOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
 
-	cfg.AWS.CloudFront.Jobs.KeyPairID = env.EnvMust("AWS_CLOUDFRONT_JOBS_KEY_PAIR_ID", cfg.AWS.CloudFront.Jobs.KeyPairID)
+	cfg.AWS.CloudFront.Jobs.KeyPairID = env.EnvOrMust("AWS_CLOUDFRONT_JOBS_KEY_PAIR_ID", cfg.AWS.CloudFront.Jobs.KeyPairID)
 
 	//
 	// Load EC keys
