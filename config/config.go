@@ -7,6 +7,7 @@ import (
 
 	"github.com/antonybholmes/go-sys"
 	"github.com/antonybholmes/go-sys/auth"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-sys/log"
 
 	"go.yaml.in/yaml/v4"
@@ -106,13 +107,13 @@ func LoadConfig() *AppConfig {
 
 	cfg.App.Version = sys.Must(sys.LoadVersionInfo("version.json"))
 
-	cfg.App.DatabaseURL = envOr("DATABASE_URL", cfg.App.DatabaseURL)
-	cfg.AWS.S3.Buckets.Jobs = envOr("AWS_S3_JOBS_BUCKET", cfg.AWS.S3.Buckets.Jobs)
-	cfg.AWS.SQS.QueueURLs.Jobs.Submit = envOr("AWS_SQS_JOBS_SUBMIT_URL", cfg.AWS.SQS.QueueURLs.Jobs.Submit)
-	cfg.AWS.SQS.QueueURLs.Jobs.Run = envOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
-	cfg.AWS.SQS.QueueURLs.Email = envOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
+	cfg.App.DatabaseURL = env.EnvOr("DATABASE_URL", cfg.App.DatabaseURL)
+	cfg.AWS.S3.Buckets.Jobs = env.EnvOr("AWS_S3_JOBS_BUCKET", cfg.AWS.S3.Buckets.Jobs)
+	cfg.AWS.SQS.QueueURLs.Jobs.Submit = env.EnvOr("AWS_SQS_JOBS_SUBMIT_URL", cfg.AWS.SQS.QueueURLs.Jobs.Submit)
+	cfg.AWS.SQS.QueueURLs.Jobs.Run = env.EnvOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
+	cfg.AWS.SQS.QueueURLs.Email = env.EnvOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
 
-	cfg.AWS.CloudFront.Jobs.KeyPairID = os.Getenv("JOBS_AUTH_CLOUDFRONT_KEY_PAIR_ID")
+	cfg.AWS.CloudFront.Jobs.KeyPairID = env.EnvMust("AWS_CLOUDFRONT_JOBS_KEY_PAIR_ID", cfg.AWS.CloudFront.Jobs.KeyPairID)
 
 	//
 	// Load EC keys
@@ -129,13 +130,6 @@ func LoadConfig() *AppConfig {
 	}
 
 	return &cfg
-}
-
-func envOr(key, fallback string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return fallback
 }
 
 func Instance() *AppConfig {
