@@ -190,8 +190,6 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 		return err
 	}
 
-	log.Debug().Str("jobId", job.ID).Str("presignedURL", presignedURL).Msg("Generated presigned URL for output file")
-
 	log.Debug().Msgf("new job %v", *newJob)
 
 	// if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
@@ -209,8 +207,8 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 
 	mailItem.Link = jobs.DownloadLink{
 		URL:       presignedURL.URL,
-		File:      zipFilename,
-		ExpiresAt: presignedURL.ExpiresAt,
+		Filename:  zipFilename,
+		ExpiresAt: presignedURL.ExpiresAt.Format("Jan 2, 2006 3:04:05 PM"),
 	}
 
 	if err := p.EmailQueue.SendMail(ctx, mailItem); err != nil {

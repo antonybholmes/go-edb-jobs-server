@@ -62,6 +62,9 @@ type AppConfig struct {
 	Files struct {
 		TmpDir string `yaml:"tmp"`
 	} `yaml:"files"`
+	Jobs struct {
+		Domain string `yaml:"domain"`
+	} `yaml:"jobs"`
 	Outbox struct {
 		Duration int `yaml:"duration"`
 	} `yaml:"outbox"`

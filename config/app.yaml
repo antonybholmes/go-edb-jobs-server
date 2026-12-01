@@ -37,6 +37,8 @@ aws:
     threads: 5
     waitTimeSecs: 10
     maxReceiveCount: 5
+jobs:
+  domain: https://jobs.rdf-lab.org
 outbox:
   duration: 10
 files:

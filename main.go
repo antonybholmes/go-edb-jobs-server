@@ -207,10 +207,10 @@ func main() {
 
 	runDbStore := dbjobs.NewPostgresRunStore(dbStore, runJobQueue)
 
-	cloudfrontStore := awssys.NewCloudFrontStore(
+	cloudFrontStore := awssys.NewCloudFrontStore(
 		appconfig.Jobs.Domain,
-		appconfig.Jobs.Auth.CloudFront.KeyPairID,
-		appconfig.Jobs.Auth.CloudFront.PrivateRSAKey,
+		appconfig.AWS.CloudFront.Jobs.KeyPairID,
+		appconfig.AWS.CloudFront.Jobs.PrivateRSAKey,
 	)
 
 	// Define all the consumers we need for each queue
