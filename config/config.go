@@ -107,11 +107,11 @@ func LoadConfig() *AppConfig {
 
 	cfg.App.Version = sys.Must(sys.LoadVersionInfo("version.json"))
 
-	cfg.App.DatabaseURL = env.EnvOr("DATABASE_URL", cfg.App.DatabaseURL)
+	cfg.App.DatabaseURL = env.EnvOrMust("DATABASE_URL", cfg.App.DatabaseURL)
 	cfg.AWS.S3.Buckets.Jobs = env.EnvOrMust("AWS_S3_JOBS_BUCKET", cfg.AWS.S3.Buckets.Jobs)
-	cfg.AWS.SQS.QueueURLs.Jobs.Submit = env.EnvOr("AWS_SQS_JOBS_SUBMIT_URL", cfg.AWS.SQS.QueueURLs.Jobs.Submit)
-	cfg.AWS.SQS.QueueURLs.Jobs.Run = env.EnvOr("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
-	cfg.AWS.SQS.QueueURLs.Email = env.EnvOr("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
+	cfg.AWS.SQS.QueueURLs.Jobs.Submit = env.EnvOrMust("AWS_SQS_JOBS_SUBMIT_URL", cfg.AWS.SQS.QueueURLs.Jobs.Submit)
+	cfg.AWS.SQS.QueueURLs.Jobs.Run = env.EnvOrMust("AWS_SQS_JOBS_RUN_URL", cfg.AWS.SQS.QueueURLs.Jobs.Run)
+	cfg.AWS.SQS.QueueURLs.Email = env.EnvOrMust("AWS_SQS_EMAIL_URL", cfg.AWS.SQS.QueueURLs.Email)
 
 	cfg.AWS.CloudFront.Jobs.KeyPairID = env.EnvOrMust("AWS_CLOUDFRONT_JOBS_KEY_PAIR_ID", cfg.AWS.CloudFront.Jobs.KeyPairID)
 
