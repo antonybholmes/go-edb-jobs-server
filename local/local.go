@@ -76,8 +76,16 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 		return nil
 	}
 
+	// indicate we are now running
+	runningJob := job.Running()
+
+	if err := p.dbStore.UpdateJobStatus(ctx, runningJob); err != nil {
+		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
+		return err
+	}
+
 	// Send email to notify the user that the job has been started
-	mailItem := jobs.NewJobMailItem(job.Running())
+	mailItem := jobs.NewJobMailItem(runningJob)
 
 	if err := p.EmailQueue.SendMail(ctx, mailItem); err != nil {
 		return fmt.Errorf("send email for job %s: %w", job.ID, err)
@@ -174,8 +182,8 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 	//
 
 	// clone the job and change its details
-	newJob := job.ChangeStatus(jobs.JobStatusCompleted)
-	newJob.Files = []*jobs.JobFile{outputFile}
+	completedJob := job.ChangeStatus(jobs.JobStatusCompleted)
+	completedJob.Files = []*jobs.JobFile{outputFile}
 
 	// generate presigned URL for the output file
 	presignedURL, err := p.cloudFrontStore.OneHourPresignedURL(zipKey)
@@ -184,20 +192,20 @@ func (p *LocalFileJobProcessor) processFile(ctx context.Context, job *jobs.Job) 
 		return err
 	}
 
-	log.Debug().Msgf("new job %v", *newJob)
+	log.Debug().Msgf("new job %v", *completedJob)
 
 	// if err := p.jobQueue.SendJob(ctx, newJob); err != nil {
 	// 	log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
 	// 	return err
 	// }
 
-	if err := p.dbStore.UpdateJobStatus(ctx, newJob); err != nil {
+	if err := p.dbStore.UpdateJobStatus(ctx, completedJob); err != nil {
 		log.Error().Str("jobId", job.ID).Err(err).Msg("Failed to send job to queue")
 		return err
 	}
 
 	// Send email to notify the user that the job has been dispatched
-	mailItem = jobs.NewJobMailItem(newJob)
+	mailItem = jobs.NewJobMailItem(completedJob)
 
 	mailItem.Link = jobs.DownloadLink{
 		URL:       presignedURL.URL,
