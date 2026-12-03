@@ -80,7 +80,7 @@ func run(cfg *config.AppConfig) error {
 	// }
 
 	// re := access.NewRuleEngine()
-	// re.LoadRules("config/access-rules.json")
+	// re.LoadRules("access-rules.json")
 
 	//claimsParser := middleware.NewUserJWTParser(middleware.NewJwtClaimsES256Parser(cfg.Auth.Keys.JwtES256PublicKey))
 	//jwtUserMiddleWare := middleware.UserJWTMiddleware(claimsParser)
