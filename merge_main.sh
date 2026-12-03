@@ -36,6 +36,8 @@ echo ${branch}
 
 ./commit.sh -t "${type}" -m "${msg}"  
 
+git switch main
+
 #git merge dev -m "${type}: ${msg}" -X theirs
 #git checkout dev -- version.json
 git reset --hard dev
