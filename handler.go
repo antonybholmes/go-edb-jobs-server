@@ -12,15 +12,15 @@ import (
 
 	"github.com/antonybholmes/go-jobs"
 	awsjobs "github.com/antonybholmes/go-jobs/aws"
-	awssys "github.com/antonybholmes/go-sys/aws"
 	"github.com/antonybholmes/go-sys/log"
+	awsweb "github.com/antonybholmes/go-web/aws"
 )
 
 type (
 	SubmitJobConsumer struct {
 		config      *config.AppConfig
 		client      *sqs.Client
-		s3Store     *awssys.S3Store
+		s3Store     *awsweb.S3Store
 		s3JobStore  *awsjobs.S3JobStore
 		runJobQueue *awsjobs.SQSJobQueue
 		emailQueue  jobs.MailQueue
@@ -32,9 +32,9 @@ type (
 	RunJobConsumer struct {
 		config          *config.AppConfig
 		client          *sqs.Client
-		s3Store         *awssys.S3Store
+		s3Store         *awsweb.S3Store
 		s3JobStore      *awsjobs.S3JobStore
-		cloudFrontStore *awssys.CloudFrontStore
+		cloudFrontStore *awsweb.CloudFrontStore
 		submitJobQueue  *awsjobs.SQSJobQueue
 		emailQueue      jobs.MailQueue
 		dbStore         *dbjobs.PostgresRunStore
@@ -45,7 +45,7 @@ type (
 
 func NewSubmitJobConsumer(cfg *config.AppConfig,
 	sqsClient *sqs.Client,
-	s3Store *awssys.S3Store,
+	s3Store *awsweb.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
 	dbStore *dbjobs.PostgresStore,
 	runJobQueue *awsjobs.SQSJobQueue,
@@ -67,7 +67,7 @@ func NewSubmitJobConsumer(cfg *config.AppConfig,
 
 func (c *SubmitJobConsumer) ConsumeJobs(ctx context.Context) error {
 
-	sqsConsumer, err := awssys.NewSQSConsumer(c.client,
+	sqsConsumer, err := awsweb.NewSQSConsumer(c.client,
 		c.config.AWS.SQS.QueueURLs.Jobs.Submit,
 		c.config.AWS.SQS.Threads,
 		c.config.AWS.SQS.WaitTimeSecs,
@@ -113,9 +113,9 @@ func (c *SubmitJobConsumer) ConsumeJobs(ctx context.Context) error {
 
 func NewRunJobConsumer(cfg *config.AppConfig,
 	sqsClient *sqs.Client,
-	s3Store *awssys.S3Store,
+	s3Store *awsweb.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
-	cloudFrontStore *awssys.CloudFrontStore,
+	cloudFrontStore *awsweb.CloudFrontStore,
 	dbStore *dbjobs.PostgresRunStore,
 	emailQueue jobs.MailQueue,
 	handlers map[jobs.JobType]local.JobFunc,
@@ -134,7 +134,7 @@ func NewRunJobConsumer(cfg *config.AppConfig,
 
 func (c *RunJobConsumer) ConsumeJobs(ctx context.Context) error {
 
-	sqsConsumer, err := awssys.NewSQSConsumer(c.client,
+	sqsConsumer, err := awsweb.NewSQSConsumer(c.client,
 		c.config.AWS.SQS.QueueURLs.Jobs.Run,
 		c.config.AWS.SQS.Threads,
 		c.config.AWS.SQS.WaitTimeSecs,

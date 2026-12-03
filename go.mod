@@ -2,6 +2,8 @@ module github.com/antonybholmes/go-edb-jobs-server
 
 go 1.27.4
 
+replace github.com/antonybholmes/go-users => ../go-users
+
 replace github.com/antonybholmes/go-web => ../go-web
 
 replace github.com/antonybholmes/go-sys => ../go-sys
@@ -14,6 +16,7 @@ require (
 	github.com/antonybholmes/go-jobs v0.0.0
 	github.com/antonybholmes/go-mail v0.0.0-20261125164451-a8df5315d712
 	github.com/antonybholmes/go-sys v0.0.0-20261125190505-97db34456435
+	github.com/antonybholmes/go-users v0.0.0-00010101000000-000000000000
 	github.com/antonybholmes/go-web v0.0.0-20261125201634-c2044c639158
 	github.com/aws/aws-sdk-go-v2/config v1.33.23
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.116.2
@@ -55,7 +58,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/gorilla/context v1.1.2 // indirect
 	github.com/gorilla/securecookie v1.1.2 // indirect
 	github.com/gorilla/sessions v1.4.0 // indirect

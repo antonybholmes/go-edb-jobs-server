@@ -16,9 +16,10 @@ import (
 
 	dbjobs "github.com/antonybholmes/go-jobs/db"
 	jobforms "github.com/antonybholmes/go-jobs/forms"
+	"github.com/antonybholmes/go-users/middleware"
+	"github.com/antonybholmes/go-users/token"
 	"github.com/antonybholmes/go-web"
-	"github.com/antonybholmes/go-web/auth/token"
-	"github.com/antonybholmes/go-web/middleware"
+	webmiddleware "github.com/antonybholmes/go-web/middleware"
 	"github.com/gin-gonic/gin"
 
 	awsmail "github.com/antonybholmes/go-mail/aws"
@@ -27,8 +28,8 @@ import (
 	"sync"
 
 	awsjobs "github.com/antonybholmes/go-jobs/aws"
-	awssys "github.com/antonybholmes/go-sys/aws"
 	"github.com/antonybholmes/go-sys/log"
+	awsweb "github.com/antonybholmes/go-web/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -194,7 +195,7 @@ func main() {
 	s3Client := s3.NewFromConfig(awsCfg)
 
 	// Create the S3 store for job file uploads.
-	s3Store := awssys.NewS3Store(s3Client, appconfig.AWS.S3.Buckets.Jobs)
+	s3Store := awsweb.NewS3Store(s3Client, appconfig.AWS.S3.Buckets.Jobs)
 
 	// For storing job specific data
 	s3JobStore := awsjobs.NewS3JobStore(s3Store)
@@ -207,7 +208,7 @@ func main() {
 
 	runDbStore := dbjobs.NewPostgresRunStore(dbStore, runJobQueue)
 
-	cloudFrontStore := awssys.NewCloudFrontStore(
+	cloudFrontStore := awsweb.NewCloudFrontStore(
 		appconfig.Jobs.Domain,
 		appconfig.AWS.CloudFront.Jobs.KeyPairID,
 		appconfig.AWS.CloudFront.Jobs.PrivateRSAKey,
@@ -283,7 +284,7 @@ func runGin(
 	//router.Use(sessions.Sessions(cfg.Session.Name, store)) // Load sessions for routes that need them
 	router.Use(gin.Recovery())
 
-	claimsParser := middleware.NewUserJWTParser(middleware.NewJwtClaimsES256Parser(appconfig.Auth.Keys.JwtES256PublicKey))
+	claimsParser := middleware.NewUserJWTParser(webmiddleware.NewJwtClaimsES256Parser(appconfig.Auth.Keys.JwtES256PublicKey))
 
 	jwtIsAccessTokenMiddleware := middleware.JWTIsSpecificTokenTypeMiddleware(token.TokenTypeAccess, claimsParser)
 

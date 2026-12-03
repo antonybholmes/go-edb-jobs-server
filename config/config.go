@@ -14,6 +14,55 @@ import (
 )
 
 type AppConfig struct {
+	Auth struct {
+		Keys struct {
+			JwtES256PublicKey crypto.PublicKey `yaml:"-"`
+		} `yaml:"-"`
+	} `yaml:"-"`
+	AWS struct {
+		S3 struct {
+			Buckets struct {
+				Jobs string `yaml:"-"`
+			} `yaml:"-"`
+			Folder string `yaml:"folder"`
+		} `yaml:"s3"`
+		CloudFront struct {
+			Jobs struct {
+				PrivateRSAKey crypto.Signer `yaml:"-"`
+				KeyPairID     string        `yaml:"-"`
+			}
+		} `yaml:"-"`
+		SQS struct {
+			QueueURLs struct {
+				Email string `yaml:"-"`
+				Jobs  struct {
+					Submit string `yaml:"-"`
+					Run    string `yaml:"-"`
+				} `yaml:"-"`
+			} `yaml:"-"`
+			Threads         int `yaml:"threads"`
+			WaitTimeSecs    int `yaml:"waitTimeSecs"`
+			MaxReceiveCount int `yaml:"maxReceiveCount"`
+		} `yaml:"sqs"`
+	} `yaml:"aws"`
+	Scripts struct {
+		Python struct {
+			Virtualenvs struct {
+				Test struct {
+					Path string `yaml:"path"`
+				} `yaml:"test"`
+				Crispr struct {
+					Path string `yaml:"path"`
+				} `yaml:"crispr"`
+			} `yaml:"virtualenvs"`
+		} `yaml:"python"`
+	} `yaml:"scripts"`
+	Files struct {
+		TmpDir string `yaml:"tmp"`
+	} `yaml:"files"`
+	Jobs struct {
+		Domain string `yaml:"domain"`
+	} `yaml:"jobs"`
 	App struct {
 		URL         string `yaml:"url"`
 		Domain      string `yaml:"domain"`
@@ -28,59 +77,6 @@ type AppConfig struct {
 		MaxBodyBytes    int64           `yaml:"maxBodyBytes"`
 		PollIntervalSec int             `yaml:"pollIntervalSeconds"`
 	} `yaml:"app"`
-	Auth struct {
-		Keys struct {
-			JwtES256PublicKey crypto.PublicKey `yaml:"-"`
-		} `yaml:"-"`
-	} `yaml:"-"`
-	Scripts struct {
-		Python struct {
-			Virtualenvs struct {
-				Test struct {
-					Path string `yaml:"path"`
-				} `yaml:"test"`
-				Crispr struct {
-					Path string `yaml:"path"`
-				} `yaml:"crispr"`
-			} `yaml:"virtualenvs"`
-		} `yaml:"python"`
-	} `yaml:"scripts"`
-	AWS struct {
-		S3 struct {
-			Buckets struct {
-				Jobs string `yaml:"-"`
-			} `yaml:"-"`
-			Folder string `yaml:"folder"`
-		} `yaml:"s3"`
-
-		SQS struct {
-			QueueURLs struct {
-				Email string `yaml:"-"`
-				Jobs  struct {
-					Submit string `yaml:"-"`
-					Run    string `yaml:"-"`
-				} `yaml:"-"`
-			} `yaml:"-"`
-			Threads         int `yaml:"threads"`
-			WaitTimeSecs    int `yaml:"waitTimeSecs"`
-			MaxReceiveCount int `yaml:"maxReceiveCount"`
-		} `yaml:"sqs"`
-		CloudFront struct {
-			Jobs struct {
-				PrivateRSAKey crypto.Signer `yaml:"-"`
-				KeyPairID     string        `yaml:"-"`
-			}
-		} `yaml:"-"`
-	} `yaml:"aws"`
-	Files struct {
-		TmpDir string `yaml:"tmp"`
-	} `yaml:"files"`
-	Jobs struct {
-		Domain string `yaml:"domain"`
-	} `yaml:"jobs"`
-	Outbox struct {
-		Duration int `yaml:"duration"`
-	} `yaml:"outbox"`
 	Cors struct {
 		AllowOrigins     []string `yaml:"allowOrigins"`
 		AllowMethods     []string `yaml:"allowMethods"`
@@ -88,6 +84,9 @@ type AppConfig struct {
 		AllowCredentials bool     `yaml:"allowCredentials"`
 		MaxAge           int      `yaml:"maxAge"`
 	} `yaml:"cors"`
+	Outbox struct {
+		Duration int `yaml:"duration"`
+	} `yaml:"outbox"`
 }
 
 const (

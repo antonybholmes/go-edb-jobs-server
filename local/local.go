@@ -14,7 +14,7 @@ import (
 	awsjobs "github.com/antonybholmes/go-jobs/aws"
 
 	dbjobs "github.com/antonybholmes/go-jobs/db"
-	awssys "github.com/antonybholmes/go-sys/aws"
+	awsweb "github.com/antonybholmes/go-web/aws"
 )
 
 type (
@@ -29,9 +29,9 @@ type (
 	}
 
 	LocalFileJobProcessor struct {
-		s3Store         *awssys.S3Store
+		s3Store         *awsweb.S3Store
 		s3JobStore      *awsjobs.S3JobStore
-		cloudFrontStore *awssys.CloudFrontStore
+		cloudFrontStore *awsweb.CloudFrontStore
 		dbStore         *dbjobs.PostgresRunStore
 		EmailQueue      jobs.MailQueue
 		handlers        map[jobs.JobType]JobFunc
@@ -40,10 +40,10 @@ type (
 )
 
 // Orchestrates getting files from s3, processing them locally, and uploading results back to s3
-func NewLocalFileJobProcessor(s3Store *awssys.S3Store,
+func NewLocalFileJobProcessor(s3Store *awsweb.S3Store,
 	s3JobStore *awsjobs.S3JobStore,
 	dbStore *dbjobs.PostgresRunStore,
-	cloudFrontStore *awssys.CloudFrontStore,
+	cloudFrontStore *awsweb.CloudFrontStore,
 	emailQueue jobs.MailQueue,
 	tmpDir string,
 	handlers map[jobs.JobType]JobFunc,
