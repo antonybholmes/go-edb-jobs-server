@@ -33,6 +33,18 @@ type AppConfig struct {
 			JwtES256PublicKey crypto.PublicKey `yaml:"-"`
 		} `yaml:"-"`
 	} `yaml:"-"`
+	Scripts struct {
+		Python struct {
+			Virtualenvs struct {
+				Test struct {
+					Path string `yaml:"path"`
+				} `yaml:"test"`
+				Crispr struct {
+					Path string `yaml:"path"`
+				} `yaml:"crispr"`
+			} `yaml:"virtualenvs"`
+		} `yaml:"python"`
+	} `yaml:"scripts"`
 	AWS struct {
 		S3 struct {
 			Buckets struct {
@@ -82,7 +94,7 @@ const (
 	Name       = "Experiments Job Server"
 	AppName    = "edb-job-server"
 	Copyright  = "Copyright (C) 2026 Antony Holmes"
-	ConfigFile = "config/app.yaml"
+	ConfigFile = "config.yaml"
 )
 
 var (

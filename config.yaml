@@ -11,6 +11,17 @@ app:
   email:
     from: "Experiments Team <donotreply@rdf-lab.org>"
 
+scripts:
+  python:
+    virtualenvs:
+      test:
+        # Path to the virtual environment for testing
+        # on production this could be virtualenv/test/bin/python
+        path: python
+      crispr:
+        # Path to the virtual environment for crispr
+        path: python
+
 cors:
   allowOrigins:
     - http://localhost:3000
