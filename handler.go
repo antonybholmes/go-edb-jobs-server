@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/antonybholmes/go-edb-jobs-server/config"
-	"github.com/antonybholmes/go-edb-jobs-server/local"
+	"github.com/antonybholmes/go-edb-jobs-service/config"
+	"github.com/antonybholmes/go-edb-jobs-service/local"
 
 	dbjobs "github.com/antonybholmes/go-jobs/db"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"

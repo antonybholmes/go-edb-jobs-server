@@ -8,10 +8,10 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/antonybholmes/go-edb-jobs-server/config"
-	"github.com/antonybholmes/go-edb-jobs-server/local"
-	"github.com/antonybholmes/go-edb-jobs-server/local/crispr"
-	"github.com/antonybholmes/go-edb-jobs-server/local/test"
+	"github.com/antonybholmes/go-edb-jobs-service/config"
+	"github.com/antonybholmes/go-edb-jobs-service/local"
+	"github.com/antonybholmes/go-edb-jobs-service/local/crispr"
+	"github.com/antonybholmes/go-edb-jobs-service/local/test"
 	"github.com/antonybholmes/go-jobs"
 
 	dbjobs "github.com/antonybholmes/go-jobs/db"
