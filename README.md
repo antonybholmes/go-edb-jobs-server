@@ -1,3 +1,5 @@
+# edb-jobs-service
+
 # Job submission service
 
 A Go/Gin HTTP service that uploads a file to S3, stores a job in PostgreSQL,
