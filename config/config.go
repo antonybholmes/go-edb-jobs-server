@@ -104,7 +104,7 @@ var (
 	once sync.Once
 )
 
-func LoadConfig() *AppConfig {
+func Load() *AppConfig {
 	data, err := os.ReadFile(ConfigFile)
 
 	if err != nil {
@@ -147,10 +147,10 @@ func LoadConfig() *AppConfig {
 	return &cfg
 }
 
-func Instance() *AppConfig {
-	once.Do(func() {
-		cfg = LoadConfig()
-	})
+// func Instance() *AppConfig {
+// 	once.Do(func() {
+// 		cfg = LoadConfig()
+// 	})
 
-	return cfg
-}
+// 	return cfg
+// }

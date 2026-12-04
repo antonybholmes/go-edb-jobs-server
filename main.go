@@ -36,7 +36,7 @@ import (
 func main() {
 	env.Load()
 
-	appconfig := config.Instance()
+	appconfig := config.Load()
 
 	log.SetAppName(config.AppName)
 	ctx := context.Background()
