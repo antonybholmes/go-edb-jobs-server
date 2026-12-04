@@ -84,7 +84,8 @@ func main() {
 	submitJobQueue := awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Submit)
 
 	workerQueues := map[jobs.JobType]*awsjobs.SQSJobQueue{
-		jobs.JobTypeTest: awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Workers.Test),
+		jobs.JobTypeTest:   awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Workers.Test),
+		jobs.JobTypeCrispr: awsjobs.NewSQSJobQueue(sqsClient, appconfig.AWS.SQS.QueueURLs.Jobs.Workers.Crispr),
 	}
 
 	dbStore := dbjobs.NewPostgresStore(pool)
